@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AP2-PQ Test Vector Verifier — ECDSA P-256 + ML-DSA-65</title>
+<meta name="description" content="Verify AP2-PQ test vectors in your browser. ECDSA P-256 + ML-DSA-65 (FIPS 204). RFC 8785 JCS. No server required." />
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .truncate-mid { max-width: 100%; overflow-x: auto; white-space: nowrap; }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+
+<header class="border-b border-slate-200 bg-white">
+  <div class="max-w-5xl mx-auto px-6 py-5 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <span class="text-2xl">🦞</span>
+      <div>
+        <a href="https://pqsafe.xyz" class="font-semibold text-slate-900 hover:underline">PQSafe</a>
+        <span class="text-slate-500"> &middot; AP2-PQ Test Vector Verifier</span>
+      </div>
+    </div>
+    <nav class="text-sm text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
+      <a href="https://pqsafe.xyz" class="hover:underline">pqsafe.xyz</a>
+      <a href="https://github.com/PQSafe/ap2-pq-test-vectors" class="hover:underline">GitHub</a>
+      <a href="https://pqsafe.xyz/verify" class="hover:underline">Live verifier</a>
+    </nav>
+  </div>
+</header>
+
+<main class="max-w-5xl mx-auto px-6 py-10">
+
+  <section class="mb-8">
+    <h1 class="text-3xl font-semibold tracking-tight">AP2-PQ Test Vector Verifier</h1>
+    <p class="mt-2 text-slate-600 max-w-2xl">
+      Runs entirely in your browser. Verifies hybrid <strong>ECDSA P-256 + ML-DSA-65 (FIPS 204)</strong>
+      over <strong>RFC 8785 JCS</strong> canonical agent payment mandates.
+      No data is sent to any server.
+    </p>
+    <p class="mt-1 text-sm text-slate-500">
+      Requires internet access to load <code class="mono">@noble/post-quantum</code> + <code class="mono">@noble/curves</code> from esm.sh CDN.
+    </p>
+  </section>
+
+  <section class="mb-6">
+    <button id="run-all-btn"
+      class="px-5 py-2 bg-rose-600 text-white rounded hover:bg-rose-700 font-medium mr-3">
+      Run All Test Cases (TC1–TC5)
+    </button>
+    <span id="all-status" class="text-sm text-slate-500"></span>
+  </section>
+
+  <section id="all-results" class="mb-10 space-y-3"></section>
+
+  <hr class="border-slate-200 mb-10" />
+
+  <section class="mb-4">
+    <h2 class="text-xl font-semibold mb-2">Manual Verification</h2>
+    <p class="text-sm text-slate-600 mb-4">Load a test case or paste your own envelope JSON.</p>
+    <div class="flex flex-wrap gap-2 mb-4">
+      <button data-load="tc1" class="load-btn px-3 py-1.5 text-sm bg-white border border-slate-300 rounded hover:bg-slate-100">TC1 — minimal</button>
+      <button data-load="tc2" class="load-btn px-3 py-1.5 text-sm bg-white border border-slate-300 rounded hover:bg-slate-100">TC2 — array order</button>
+      <button data-load="tc3" class="load-btn px-3 py-1.5 text-sm bg-white border border-slate-300 rounded hover:bg-slate-100">TC3 — decimal</button>
+      <button data-load="tc4" class="load-btn px-3 py-1.5 text-sm bg-white border border-slate-300 rounded hover:bg-slate-100">TC4 — retention</button>
+      <button data-load="tc5-tampered" class="load-btn px-3 py-1.5 text-sm bg-white border border-amber-300 rounded hover:bg-amber-50">TC5 — tampered ⚠</button>
+    </div>
+  </section>
+
+  <section class="mb-4">
+    <textarea id="envelope-input" rows="12" placeholder="Paste envelope JSON here, or click a button above"
+      class="w-full p-4 mono text-sm bg-white border border-slate-300 rounded shadow-sm focus:ring-2 focus:ring-rose-400 focus:border-rose-400 resize-y"></textarea>
+  </section>
+
+  <section class="mb-10 flex gap-3 items-center">
+    <button id="verify-btn" class="px-5 py-2 bg-rose-600 text-white rounded hover:bg-rose-700 font-medium">Verify</button>
+    <button id="clear-btn" class="px-3 py-2 text-sm text-slate-600 hover:text-slate-900">Clear</button>
+    <span id="manual-status" class="ml-auto text-sm text-slate-500"></span>
+  </section>
+
+  <section id="manual-result" class="hidden mb-10 p-6 bg-white border border-slate-200 rounded shadow-sm"></section>
+
+  <section class="mb-10 p-5 bg-white border border-slate-200 rounded text-sm">
+    <h3 class="font-semibold mb-2">Signing Protocol (AP2-PQ Profile v0.2)</h3>
+    <ol class="space-y-1 text-slate-700 list-decimal ml-4">
+      <li><strong>JCS canonical:</strong> mandate fields (minus <code class="mono text-rose-700">signature</code>) → RFC 8785 deterministic JSON</li>
+      <li><strong>Fingerprint:</strong> SHA-256(canonical_bytes) → 32 bytes</li>
+      <li><strong>ECDSA P-256:</strong> Sign(fingerprint) → DER-encoded, Base64url (~71 bytes)</li>
+      <li><strong>ML-DSA-65:</strong> Sign(fingerprint) → Base64url (3309 bytes, FIPS 204 HashML-DSA)</li>
+    </ol>
+    <div class="mt-3 text-slate-500">
+      References:
+      <a class="text-rose-600 hover:underline" href="https://csrc.nist.gov/pubs/fips/204/final">NIST FIPS 204</a> ·
+      <a class="text-rose-600 hover:underline" href="https://datatracker.ietf.org/doc/rfc8785/">RFC 8785 JCS</a> ·
+      <a class="text-rose-600 hover:underline" href="https://pqsafe.xyz/ap2-pq-rfc">AP2-PQ Profile RFC</a> ·
+      <a class="text-rose-600 hover:underline" href="https://pqsafe.xyz/fido-pq-letter">FIDO PQ Open Letter</a>
+    </div>
+  </section>
+
+  <footer class="text-xs text-slate-500 mt-12 mb-8 border-t border-slate-200 pt-6 space-y-1">
+    <div>
+      <a href="https://github.com/PQSafe/ap2-pq-test-vectors" class="hover:underline">GitHub: PQSafe/ap2-pq-test-vectors</a> ·
+      Apache-2.0 · Verification runs client-side · No envelope data sent to PQSafe servers
+    </div>
+    <div>PQSafe AgentPay · Hong Kong · <a href="mailto:raymond@pqsafe.xyz" class="hover:underline">raymond@pqsafe.xyz</a></div>
+  </footer>
+</main>
+
+<script type="module">
+// ---------------------------------------------------------------------------
+// Imports from esm.sh CDN (internet required)
+// ---------------------------------------------------------------------------
+import { ml_dsa65 } from 'https://esm.sh/@noble/post-quantum@0.6.0/ml-dsa.js';
+import { p256 } from 'https://esm.sh/@noble/curves@1.4.0/p256';
+import canonicalize from 'https://esm.sh/canonicalize@2.0.0';
+
+// ---------------------------------------------------------------------------
+// Load test vectors from ./vectors/all_vectors.json (relative to this file)
+// ---------------------------------------------------------------------------
+let VECTORS = null;
+try {
+  const resp = await fetch('./vectors/all_vectors.json');
+  VECTORS = await resp.json();
+  document.getElementById('all-status').textContent = 'Vectors loaded. Ready.';
+} catch (e) {
+  document.getElementById('all-status').textContent =
+    'Could not load vectors/all_vectors.json. Open this file from a local server or the GitHub repo.';
+  console.error(e);
+}
+
+// ---------------------------------------------------------------------------
+// Utilities
+// ---------------------------------------------------------------------------
+function b64urlToBytes(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return Uint8Array.from(atob(s), c => c.charCodeAt(0));
+}
+function hexToBytes(s) {
+  return new Uint8Array(s.match(/.{1,2}/g).map(b => parseInt(b, 16)));
+}
+function toHex(b) {
+  return Array.from(b).map(x => x.toString(16).padStart(2, '0')).join('');
+}
+async function sha256(bytes) {
+  const buf = await crypto.subtle.digest('SHA-256', bytes);
+  return new Uint8Array(buf);
+}
+function esc(s) {
+  return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+}
+
+// ---------------------------------------------------------------------------
+// Core verifier
+// ---------------------------------------------------------------------------
+async function verifyEnvelope(envelopeJson, ecdsaPubkeyHex, mldsaPubkeyB64u) {
+  const reasons = [];
+  let valid = false, ecdsaOk = false, mldsaOk = false, fingerprint = null;
+
+  let env;
+  try { env = typeof envelopeJson === 'string' ? JSON.parse(envelopeJson) : envelopeJson; }
+  catch (e) { return { valid, ecdsaOk, mldsaOk, fingerprint, reasons: ['Invalid JSON: ' + e.message], fields: null }; }
+
+  if (!env.signature) {
+    reasons.push('No signature field on envelope');
+    return { valid, ecdsaOk, mldsaOk, fingerprint, reasons, fields: env };
+  }
+
+  const { signature, ...mandate } = env;
+  const canonical = canonicalize(mandate);
+  const canonicalBytes = new TextEncoder().encode(canonical);
+  const fp = await sha256(canonicalBytes);
+  fingerprint = toHex(fp);
+
+  try {
+    const ecdsaSig = b64urlToBytes(signature.ecdsa);
+    const ecdsaPk = hexToBytes(ecdsaPubkeyHex);
+    const sig = p256.Signature.fromDER(ecdsaSig);
+    ecdsaOk = p256.verify(sig, fp, ecdsaPk, { lowS: true });
+    if (!ecdsaOk) reasons.push('ECDSA signature invalid');
+  } catch (e) { reasons.push('ECDSA error: ' + e.message); }
+
+  try {
+    const mldsaSig = b64urlToBytes(signature.mldsa);
+    const mldsaPk = b64urlToBytes(mldsaPubkeyB64u);
+    mldsaOk = ml_dsa65.verify(mldsaPk, fp, mldsaSig);
+    if (!mldsaOk) reasons.push('ML-DSA-65 signature invalid');
+  } catch (e) { reasons.push('ML-DSA-65 error: ' + e.message); }
+
+  valid = ecdsaOk && mldsaOk;
+  if (valid) reasons.push('Both signatures verified successfully.');
+
+  return {
+    valid, fingerprint, ecdsaOk, mldsaOk,
+    ecdsaSigBytes: signature.ecdsa ? b64urlToBytes(signature.ecdsa).length : 0,
+    mldsaSigBytes: signature.mldsa ? b64urlToBytes(signature.mldsa).length : 0,
+    canonicalBytes: canonicalBytes.length,
+    reasons, fields: mandate
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Run all test cases
+// ---------------------------------------------------------------------------
+document.getElementById('run-all-btn').addEventListener('click', async () => {
+  if (!VECTORS) { document.getElementById('all-status').textContent = 'Vectors not loaded.'; return; }
+  const container = document.getElementById('all-results');
+  container.innerHTML = '<div class="text-sm text-slate-500">Verifying TC1–TC5…</div>';
+  document.getElementById('all-status').textContent = 'Running…';
+
+  const ecdsaPk = VECTORS.ecdsa_public_key_compressed_hex;
+  const mldsaPk = VECTORS.mldsa_public_key_base64url;
+  const tcs = VECTORS.test_cases;
+  const results = [];
+
+  // TC1-TC4: must pass
+  for (const tcId of ['tc1','tc2','tc3','tc4']) {
+    const tc = tcs[tcId];
+    const envelope = tc.dual_signed_envelope;
+    const t0 = performance.now();
+    const r = await verifyEnvelope(envelope, ecdsaPk, mldsaPk);
+    const ms = (performance.now() - t0).toFixed(0);
+    const pass = r.ecdsaOk && r.mldsaOk;
+    results.push({ tcId, pass, r, ms, expected: true, label: tc.description });
+  }
+
+  // TC5: tamper detection — must fail
+  const tc5 = tcs['tc5'];
+  const tc1 = tcs['tc1'];
+  // Attach TC1 sigs to tampered mandate to test rejection
+  const tamperedEnvelope = { ...tc5.tampered_mandate_input, signature: tc1.dual_signed_envelope.signature };
+  const t0 = performance.now();
+  const r5 = await verifyEnvelope(tamperedEnvelope, ecdsaPk, mldsaPk);
+  const ms5 = (performance.now() - t0).toFixed(0);
+  const pass5 = (!r5.ecdsaOk && !r5.mldsaOk); // expect FAIL
+  results.push({ tcId: 'tc5', pass: pass5, r: r5, ms: ms5, expected: false, label: tc5.description + ' (sigs must reject)' });
+
+  // Render
+  container.innerHTML = results.map(item => {
+    const { tcId, pass, r, ms, expected, label } = item;
+    const expectedStr = expected ? 'PASS expected' : 'FAIL expected';
+    const statusColor = pass ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200';
+    const statusText = pass ? '✓ OK' : '✗ FAILED';
+    const statusTc = pass ? 'text-emerald-800' : 'text-rose-800';
+    const ecdsaStr = r.ecdsaOk ? '✓ ECDSA' : '✗ ECDSA';
+    const mldsaStr = r.mldsaOk ? '✓ ML-DSA-65' : '✗ ML-DSA-65';
+    const fp = r.fingerprint ? `<span class="mono text-xs text-slate-500">${r.fingerprint.slice(0,16)}…</span>` : '';
+    return `<div class="p-4 border rounded ${statusColor}">
+      <div class="flex items-center justify-between">
+        <span class="font-mono font-semibold ${statusTc}">${tcId.toUpperCase()}</span>
+        <span class="${statusTc} font-semibold">${statusText}</span>
+      </div>
+      <div class="text-sm text-slate-600 mt-1">${esc(label)} (${expectedStr}) · ${ms}ms</div>
+      <div class="text-sm mt-1 space-x-3">
+        <span class="${r.ecdsaOk ? 'text-emerald-700' : 'text-rose-700'}">${ecdsaStr}</span>
+        <span class="${r.mldsaOk ? 'text-emerald-700' : 'text-rose-700'}">${mldsaStr}</span>
+        ${fp}
+      </div>
+    </div>`;
+  }).join('');
+
+  const allPassed = results.every(x => x.pass);
+  document.getElementById('all-status').textContent = allPassed
+    ? `All ${results.length} test cases passed.`
+    : `${results.filter(x => !x.pass).length} test case(s) FAILED.`;
+});
+
+// ---------------------------------------------------------------------------
+// Manual verification
+// ---------------------------------------------------------------------------
+document.querySelectorAll('.load-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (!VECTORS) return;
+    const id = btn.dataset.load;
+    const tcs = VECTORS.test_cases;
+    if (id === 'tc5-tampered') {
+      const tc5 = tcs['tc5'];
+      const tc1 = tcs['tc1'];
+      const env = { ...tc5.tampered_mandate_input, signature: tc1.dual_signed_envelope.signature };
+      document.getElementById('envelope-input').value = JSON.stringify(env, null, 2);
+      document.getElementById('manual-status').textContent = 'TC5 tampered envelope loaded — signatures should FAIL.';
+    } else {
+      const tc = tcs[id];
+      if (tc) {
+        document.getElementById('envelope-input').value = JSON.stringify(tc.dual_signed_envelope, null, 2);
+        document.getElementById('manual-status').textContent = `${id.toUpperCase()} loaded.`;
+      }
+    }
+    document.getElementById('manual-result').classList.add('hidden');
+  });
+});
+
+document.getElementById('clear-btn').addEventListener('click', () => {
+  document.getElementById('envelope-input').value = '';
+  document.getElementById('manual-result').classList.add('hidden');
+  document.getElementById('manual-status').textContent = '';
+});
+
+document.getElementById('verify-btn').addEventListener('click', async () => {
+  const input = document.getElementById('envelope-input').value.trim();
+  if (!input) { document.getElementById('manual-status').textContent = 'Paste an envelope first.'; return; }
+  if (!VECTORS) { document.getElementById('manual-status').textContent = 'Vectors not loaded.'; return; }
+  document.getElementById('manual-status').textContent = 'Verifying…';
+  const t0 = performance.now();
+  const r = await verifyEnvelope(input, VECTORS.ecdsa_public_key_compressed_hex, VECTORS.mldsa_public_key_base64url);
+  const ms = (performance.now() - t0).toFixed(0);
+  renderManualResult(r, ms);
+  document.getElementById('manual-status').textContent = `Done in ${ms}ms.`;
+});
+
+function renderManualResult(r, ms) {
+  const el = document.getElementById('manual-result');
+  el.classList.remove('hidden');
+  const banner = r.valid
+    ? `<div class="mb-4 p-4 bg-emerald-50 border border-emerald-200 rounded"><div class="font-semibold text-emerald-800">✓ Both signatures verified</div><div class="text-sm text-emerald-700 mt-1">Envelope is authentic. ${ms}ms.</div></div>`
+    : `<div class="mb-4 p-4 bg-rose-50 border border-rose-200 rounded"><div class="font-semibold text-rose-800">✗ Verification failed</div><ul class="text-sm text-rose-700 mt-1 list-disc ml-5">${r.reasons.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;
+  const fields = r.fields
+    ? Object.entries(r.fields).map(([k,v]) =>
+        `<tr class="border-t border-slate-100"><td class="py-1 pr-4 mono text-xs text-slate-500">${esc(k)}</td><td class="py-1 mono text-xs">${esc(JSON.stringify(v))}</td></tr>`
+      ).join('') : '';
+  el.innerHTML = `${banner}
+    <div class="grid sm:grid-cols-2 gap-6 text-sm">
+      <div>
+        <div class="text-xs uppercase tracking-wide text-slate-500 mb-2">Verification</div>
+        <table class="w-full">
+          <tr><td class="py-1 text-slate-500 pr-3">ECDSA P-256</td><td class="mono">${r.ecdsaOk?'✓':'✗'} (${r.ecdsaSigBytes} bytes)</td></tr>
+          <tr><td class="py-1 text-slate-500 pr-3">ML-DSA-65</td><td class="mono">${r.mldsaOk?'✓':'✗'} (${r.mldsaSigBytes} bytes)</td></tr>
+          <tr><td class="py-1 text-slate-500 pr-3">JCS bytes</td><td class="mono">${r.canonicalBytes}</td></tr>
+          <tr><td class="py-1 text-slate-500 pr-3">Fingerprint</td><td class="mono text-xs break-all">${r.fingerprint||'—'}</td></tr>
+        </table>
+      </div>
+      <div>
+        <div class="text-xs uppercase tracking-wide text-slate-500 mb-2">Mandate fields</div>
+        <table class="w-full"><tbody>${fields}</tbody></table>
+      </div>
+    </div>`;
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "id": "tc5-tamper-detection",
+  "description": "TC1 sigs vs +1 cent tampered mandate \u2014 MUST fail",
+  "original_fingerprint_hex": "8617d93f851c2a1fb72f49c90a27e874666fd0c98b4992809d55eec6ef1da539",
+  "tampered_mandate_input": {
+    "agent_id": "did:web:agents.example.com:agent-tc1",
+    "amount": "125.01",
+    "currency": "HKD",
+    "nonce": "6b86b273ff34fce19d6b804eff5a3f57",
+    "recipient": "did:web:seniordeli.com:payee:main"
+  },
+  "tampered_jcs_hex": "7b226167656e745f6964223a226469643a7765623a6167656e74732e6578616d706c652e636f6d3a6167656e742d746331222c22616d6f756e74223a223132352e3031222c2263757272656e6379223a22484b44222c226e6f6e6365223a223662383662323733666633346663653139643662383034656666356133663537222c22726563697069656e74223a226469643a7765623a73656e696f7264656c692e636f6d3a70617965653a6d61696e227d",
+  "tampered_fingerprint_hex": "0053523a4ab73cf4c314e8b5a8204c99b50ad3c0b8a783669ee4e1ebf0b6363e",
+  "fingerprints_match": false,
+  "ecdsa_verify_with_original_sig": false,
+  "mldsa_verify_with_original_sig": false
+}

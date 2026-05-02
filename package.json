@@ -1,0 +1,39 @@
+{
+  "name": "ap2-pq-test-vectors",
+  "version": "0.2.0",
+  "description": "78 test vectors for the AP2-PQ Profile (ECDSA P-256 + ML-DSA-65). Browser + Node verifiable.",
+  "license": "Apache-2.0",
+  "type": "commonjs",
+  "main": "verify.js",
+  "scripts": {
+    "test": "node verify.js"
+  },
+  "dependencies": {
+    "@noble/curves": "1.4.0",
+    "@noble/post-quantum": "0.6.0",
+    "canonicalize": "^2.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "post-quantum",
+    "ml-dsa",
+    "ml-dsa-65",
+    "fips-204",
+    "ecdsa",
+    "p256",
+    "jcs",
+    "rfc8785",
+    "agent-payments",
+    "ap2",
+    "fido-alliance",
+    "test-vectors",
+    "cryptography"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/PQSafe/ap2-pq-test-vectors.git"
+  },
+  "author": "PQSafe AgentPay <raymond@pqsafe.xyz> (https://pqsafe.xyz)"
+}
