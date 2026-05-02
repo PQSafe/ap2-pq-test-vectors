@@ -1,5 +1,9 @@
 # ap2-pq-test-vectors
 
+![CI](https://github.com/PQSafe/ap2-pq-test-vectors/actions/workflows/ci.yml/badge.svg)
+
+Tested on Linux x86-64 / macOS / Windows via GitHub Actions.
+
 Deterministic test vectors for hybrid **ECDSA P-256 + ML-DSA-65** signing
 over RFC 8785 JCS-canonical AP2-style agent-payment mandate payloads.
 
