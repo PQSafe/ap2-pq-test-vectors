@@ -1,12 +1,14 @@
 {
   "name": "ap2-pq-test-vectors",
-  "version": "0.2.0",
-  "description": "78 test vectors for the AP2-PQ Profile (ECDSA P-256 + ML-DSA-65). Browser + Node verifiable.",
+  "version": "0.3.0",
+  "description": "106 test vectors for the AP2-PQ Profile (ECDSA P-256 + ML-DSA-65 / Falcon-1024). Browser + Node verifiable.",
   "license": "Apache-2.0",
   "type": "commonjs",
   "main": "verify.js",
   "scripts": {
-    "test": "node verify.js"
+    "test": "node verify.js && node verify_v1.js",
+    "test:legacy": "node verify.js",
+    "test:v1": "node verify_v1.js"
   },
   "dependencies": {
     "@noble/curves": "1.4.0",

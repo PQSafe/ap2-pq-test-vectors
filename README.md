@@ -4,8 +4,10 @@
 
 Tested on Linux x86-64 / macOS / Windows via GitHub Actions.
 
-Deterministic test vectors for hybrid **ECDSA P-256 + ML-DSA-65** signing
-over RFC 8785 JCS-canonical AP2-style agent-payment mandate payloads.
+Deterministic test vectors for hybrid **ECDSA P-256 + ML-DSA-65** (and Falcon-1024 profile)
+signing over RFC 8785 JCS-canonical AP2-style agent-payment mandate payloads.
+
+**Total vectors: 106** (6 legacy TC1–TC5 + TC1-neg + 100 new v1.0 vectors — Sprint S7, 2026-05-21)
 
 Produced by [PQSafe AgentPay](https://pqsafe.xyz) as a contribution to the
 FIDO Alliance Payments Technical Working Group discussion on post-quantum
@@ -50,11 +52,13 @@ parameter proposed in the [FIDO PQ open letter](https://pqsafe.xyz/fido-pq-lette
 ```sh
 npm install
 npm test
-# => TC1 ECDSA: PASS | ML-DSA-65: PASS
-# => TC2 ECDSA: PASS | ML-DSA-65: PASS
-# => TC3 ECDSA: PASS | ML-DSA-65: PASS
-# => TC4 ECDSA: PASS | ML-DSA-65: PASS
-# => TC5 ECDSA: FAIL (expected) | ML-DSA-65: FAIL (expected) [tamper detection]
+# Runs legacy TC1–TC5 verifier + new v1.0 bulk vector verifier
+# => Results: 5 passed, 0 failed   (legacy)
+# => Results: 100 passed, 0 failed (v1.0 bulk)
+
+# Or run separately:
+npm run test:legacy   # TC1–TC5 only
+npm run test:v1       # v1.0 bulk vectors only (100 vectors)
 ```
 
 ### Browser
@@ -133,24 +137,54 @@ use in production.
 
 ---
 
+## v1.0 Bulk Vectors (Sprint S7 — 2026-05-21)
+
+100 new conformance vectors added under `vectors/v1.0/`:
+
+| Category | Count | Description |
+|---|---|---|
+| `ml_dsa_65` | 40 | ML-DSA-65 positive: varied msg sizes 32B–4KB, 1–12 currencies, 1–10 recipients, optional fields |
+| `falcon_1024` | 30 | Falcon-1024 profile: parallel coverage with ML-DSA-65 back-end (replace with Falcon-1024 sig when liboqs available) |
+| `edge_cases` | 15 | Edge cases: all-zero nonce, max-precision float, large payloads, epoch timestamps, deeply nested objects |
+| `negative` | 15 | Negative: tampered amounts, wrong keys, corrupted sigs, replays, expired timestamps, downgrade attempts |
+
+**Negative vector semantics:** AP2-PQ requires BOTH ECDSA and ML-DSA-65 to verify. Any single failure
+causes mandate rejection. Vectors neg_008/009/014 test ECDSA failure with valid ML-DSA; neg_010 tests
+ML-DSA failure with valid ECDSA. All 15 negative vectors confirm mandate rejection.
+
+```sh
+# Run v1.0 verifier
+node verify_v1.js
+# => All v1.0 vectors verified successfully. (100/100)
+```
+
 ## Repository Structure
 
 ```
 ap2-pq-test-vectors/
-├── README.md               This file
-├── LICENSE                 Apache-2.0
-├── package.json            npm test runner
-├── verify.js               Node.js verifier (CommonJS, standalone)
-├── verify-browser.html     Single-page browser verifier (no build step)
-├── generate_vectors.ts     Deterministic vector generator (TypeScript)
+├── README.md                    This file
+├── LICENSE                      Apache-2.0
+├── package.json                 npm test runner (v0.3.0)
+├── verify.js                    Node.js verifier — legacy TC1–TC5
+├── verify_v1.js                 Node.js verifier — v1.0 bulk vectors (100 vectors)
+├── verify-browser.html          Single-page browser verifier (no build step)
+├── generate_vectors.ts          Original deterministic vector generator (TC1–TC5)
+├── generate_bulk_vectors.ts     Bulk generator — Sprint S7 v1.0 vectors
 └── vectors/
-    ├── metadata.json       Shared key material + generation metadata
-    ├── all_vectors.json    All 5 TCs in one file
-    ├── tc1/vector.json     TC1 — minimal mandate
-    ├── tc2/vector.json     TC2 — array ordering
-    ├── tc3/vector.json     TC3 — decimal normalization
-    ├── tc4/vector.json     TC4 — retention metadata
-    └── tc5/vector.json     TC5 — tamper detection
+    ├── metadata.json            Shared key material + generation metadata
+    ├── all_vectors.json         All legacy TCs in one file
+    ├── all_vectors_v1.json      All v1.0 vectors registry
+    ├── tc1/vector.json          TC1 — minimal mandate
+    ├── tc2/vector.json          TC2 — array ordering
+    ├── tc3/vector.json          TC3 — decimal normalization
+    ├── tc4/vector.json          TC4 — retention metadata
+    ├── tc5/vector.json          TC5 — tamper detection (+1 cent)
+    ├── tc1-neg/vector.json      TC1-neg — byte-flip tamper
+    └── v1.0/
+        ├── ml_dsa_65/           vec_001 – vec_040 (40 vectors)
+        ├── falcon_1024/         vec_101 – vec_130 (30 vectors)
+        ├── edge_cases/          vec_201 – vec_215 (15 vectors)
+        └── negative/            neg_001 – neg_015 (15 vectors)
 ```
 
 ---
