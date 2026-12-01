@@ -2,17 +2,19 @@
 """
 AP2 PQ Test Vectors — Python Verifier
 
-Verifies TC1 hybrid ECDSA P-256 + ML-DSA-65 signatures over the canonical
-JCS (RFC 8785) byte sequence of the ap2-minimal-mandate test vector.
+Verifies the TC1 ECDSA P-256 and ML-DSA-65 signatures using the SHA-256
+fingerprint of the canonical (RFC 8785) ap2-minimal-mandate payload.
 
 Usage:
-    pip install pqcrypto>=0.4.0 cryptography canonicalize
+    python3 -m pip install -r requirements.txt
     python3 verify.py
 
 Expected output:
     ECDSA: ✓ | ML-DSA-65: ✓
 
-Dependencies: pqcrypto>=0.4.0, cryptography>=41.0.0, canonicalize>=2.0.0
+Dependencies: pqcrypto==1.0.0 (0.4.0 also supported), cryptography>=41.0.0,
+jcs>=0.2.1. To test the historical API after installing the requirements:
+    python3 -m pip install --force-reinstall "pqcrypto==0.4.0"
 """
 
 import sys
@@ -33,23 +35,15 @@ except ImportError:
 
 try:
     from cryptography.hazmat.primitives.asymmetric.ec import (
-        EllipticCurvePublicKey, SECP256R1, ECDSA
+        EllipticCurvePublicKey, SECP256R1
     )
     from cryptography.hazmat.primitives.hashes import SHA256
-    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-    from cryptography.hazmat.backends import default_backend
-    from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
     from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives.asymmetric import ec
 except ImportError:
     sys.exit("Missing: pip install cryptography")
 
-try:
-    from pqcrypto.sign.ml_dsa_65 import verify as mldsa_verify_raw
-    MLDSA_AVAILABLE = True
-except ImportError:
-    # Fallback: warn but don't fail entirely
-    MLDSA_AVAILABLE = False
+from mldsa_verify import verify_mldsa65
 
 # ---------------------------------------------------------------------------
 # Test vector constants (TC1 — tc1-minimal)
@@ -97,6 +91,7 @@ def load_file(name: str) -> str:
 # ---------------------------------------------------------------------------
 
 def verify_ecdsa() -> bool:
+    """Verify the signature over SHA-256 of the canonical payload exactly once."""
     try:
         canonical_str = canonicalize(MANDATE)
         jcs_bytes = canonical_str.encode("utf-8")
@@ -112,9 +107,10 @@ def verify_ecdsa() -> bool:
         sig_b64url = load_file("ecdsa-p256.sig")
         der_sig = b64url_decode(sig_b64url)
 
-        pk.verify(der_sig, fingerprint, ec.ECDSA(SHA256()))
-        # Note: verify() raises InvalidSignature on failure; we pre-hashed so
-        # pass Prehashed to avoid double-hashing.
+        # The generator signs the 32-byte fingerprint directly. Passing the
+        # canonical payload to cryptography performs that same single hash;
+        # passing the fingerprint with SHA256 would hash it a second time.
+        pk.verify(der_sig, jcs_bytes, ec.ECDSA(SHA256()))
         return True
     except InvalidSignature:
         return False
@@ -123,52 +119,11 @@ def verify_ecdsa() -> bool:
         return False
 
 
-def verify_ecdsa_prehashed() -> bool:
-    """Use Prehashed to avoid double-hashing the fingerprint."""
-    try:
-        from cryptography.hazmat.primitives.asymmetric import ec
-        # Prehashed lives in asymmetric.utils in cryptography>=42
-        from cryptography.hazmat.primitives.asymmetric.utils import Prehashed
-
-        canonical_str = canonicalize(MANDATE)
-        jcs_bytes = canonical_str.encode("utf-8")
-        fingerprint = sha256(jcs_bytes)
-
-        if fingerprint.hex() != EXPECTED_FINGERPRINT_HEX:
-            print(f"  Fingerprint mismatch: {fingerprint.hex()}", file=sys.stderr)
-            return False
-
-        pk_bytes = bytes.fromhex(ECDSA_PK_HEX)
-        pk = ec.EllipticCurvePublicKey.from_encoded_point(SECP256R1(), pk_bytes)
-
-        sig_b64url = load_file("ecdsa-p256.sig")
-        der_sig = b64url_decode(sig_b64url)
-
-        pk.verify(der_sig, fingerprint, ec.ECDSA(Prehashed(SHA256())))
-        return True
-    except InvalidSignature:
-        return False
-    except (ImportError, TypeError):
-        # Prehashed not available — fall back to non-prehashed path
-        return verify_ecdsa()
-    except Exception as e:
-        print(f"  ECDSA prehashed error: {e}", file=sys.stderr)
-        return False
-
-
 # ---------------------------------------------------------------------------
 # ML-DSA-65 verification
 # ---------------------------------------------------------------------------
 
 def verify_mldsa() -> bool:
-    if not MLDSA_AVAILABLE:
-        print(
-            "  WARNING: pqcrypto not available; ML-DSA-65 verification skipped.",
-            file=sys.stderr,
-        )
-        print("  Install: pip install pqcrypto>=0.4.0", file=sys.stderr)
-        return False
-
     try:
         canonical_str = canonicalize(MANDATE)
         jcs_bytes = canonical_str.encode("utf-8")
@@ -187,8 +142,8 @@ def verify_mldsa() -> bool:
             )
             return False
 
-        # pqcrypto.sign.ml_dsa_65.verify(public_key, message, signature) -> bool
-        return mldsa_verify_raw(pk, fingerprint, sig)
+        # The shared helper admits only the documented 0.4.0 and 1.0.0 APIs.
+        return verify_mldsa65(pk, fingerprint, sig)
     except Exception as e:
         print(f"  ML-DSA-65 error: {e}", file=sys.stderr)
         return False
@@ -199,7 +154,7 @@ def verify_mldsa() -> bool:
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    ecdsa_ok = verify_ecdsa_prehashed()
+    ecdsa_ok = verify_ecdsa()
     mldsa_ok = verify_mldsa()
 
     ecdsa_label = "✓" if ecdsa_ok else "✗"

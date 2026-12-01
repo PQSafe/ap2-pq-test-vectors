@@ -61,6 +61,9 @@ vectors/
   tcN/vector.json     — additional cases follow the same pattern
 generate_vectors.ts   — TypeScript generator (runs on Node 18+)
 verify.py             — Python reference verifier
+verify_negative.py    — positive control and altered fixture verifier
+mldsa_verify.py       — shared version-strict ML-DSA-65 helper
+test_mldsa_verify.py  — helper compatibility and rejection tests
 verify.js             — Node.js reference verifier
 verify.ts             — TypeScript reference verifier (ts-node)
 verify-browser.html   — in-browser WebCrypto verifier
@@ -161,9 +164,29 @@ append at the end.
 ### Python
 
 ```bash
-pip install pqcrypto cryptography jcs
+python3 -m pip install -r requirements.txt
+python3 -m unittest test_mldsa_verify.py
 python3 verify.py
+python3 verify_negative.py
 ```
+
+The default requirements pin `pqcrypto==1.0.0`. The verifier also explicitly
+supports the historical `0.4.0` API. After installing the other requirements,
+replace pqcrypto to test that runtime:
+
+```bash
+python3 -m pip install --force-reinstall "pqcrypto==0.4.0"
+python3 -m unittest test_mldsa_verify.py
+python3 verify.py
+python3 verify_negative.py
+```
+
+Restore the default with
+`python3 -m pip install --force-reinstall "pqcrypto==1.0.0"`. The shared
+helper accepts only the documented behavior of these two versions: `0.4.0`
+returns `True`/`False`, while `1.0.0` returns `None` for a valid signature and
+raises `InvalidSignatureError` for an invalid one. Unsupported versions,
+unexpected return values, exceptions, and malformed inputs are rejected.
 
 Expected output for a passing positive vector:
 
@@ -192,8 +215,9 @@ WebCrypto; ML-DSA-65 is noted as pending browser support.
 ### CI
 
 All of the above run automatically on every pull request via GitHub Actions
-(`.github/workflows/ci.yml`).  PRs that break the CI matrix (Ubuntu / macOS /
-Windows) will not be merged.
+(`.github/workflows/ci.yml`). Python verification covers pqcrypto 1.0.0 and
+0.4.0 on Ubuntu, and the default 1.0.0 runtime on macOS. Windows runs the
+Node.js verifier. PRs that break the CI matrix will not be merged.
 
 ---
 
@@ -210,9 +234,10 @@ Rules for negative vectors:
 3. **Set `ecdsa_verify` / `mldsa_verify` accordingly** — if only the payload is
    corrupted, both should be `false`.  If only the ECDSA signature bytes are
    corrupted, set `ecdsa_verify: false` and `mldsa_verify: true`.
-4. **The verifiers must demonstrate rejection** — modify `verify.py` (or add a
-   companion `verify_negative.py`) to assert that verification raises
-   `InvalidSignature` for each negative case.
+4. **The verifiers must demonstrate rejection** — `verify_negative.py` checks
+   every fixture against its declared ECDSA and ML-DSA outcomes. The shared
+   ML-DSA helper normalizes the two supported pqcrypto APIs to booleans and
+   rejects malformed inputs, unexpected return values, and exceptions.
 
 ---
 
@@ -270,7 +295,8 @@ breaking change requiring a major version bump in `CHANGELOG.md`.
 2. Make your changes following the conventions above.
 3. Ensure CI passes locally:
    ```bash
-   python3 verify.py && node verify.js
+   python3 -m unittest test_mldsa_verify.py
+   python3 verify.py && python3 verify_negative.py && node verify.js
    ```
 4. Open a PR against `main`.  Fill in the PR template:
    - What does this vector test?
