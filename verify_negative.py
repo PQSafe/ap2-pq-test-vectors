@@ -11,7 +11,8 @@ from pathlib import Path
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.hashes import SHA256
-from pqcrypto.sign.ml_dsa_65 import verify as verify_mldsa
+
+from mldsa_verify import verify_mldsa65
 
 VECTORS = Path(__file__).parent / "vectors"
 
@@ -41,7 +42,9 @@ def run() -> None:
             ecdsa_valid = True
         except InvalidSignature:
             ecdsa_valid = False
-        mldsa_valid = verify_mldsa(mldsa_key, digest, decode(vector["mldsa_sig_base64url"]))
+        mldsa_valid = verify_mldsa65(
+            mldsa_key, digest, decode(vector["mldsa_sig_base64url"])
+        )
         expected = (vector["ecdsa_verify"], vector["mldsa_verify"])
         if path in negatives and expected == (True, True):
             raise SystemExit(f"{path}: expected at least one rejected signature")

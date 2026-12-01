@@ -8,12 +8,16 @@ on:
 
 jobs:
   verify:
-    name: Verify (${{ matrix.os }})
+    name: Verify (${{ matrix.os }}, ${{ matrix.os == 'windows-latest' && 'Node only' || format('pqcrypto {0}', matrix.pqcrypto-version) }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        pqcrypto-version: ["1.0.0"]
+        include:
+          - os: ubuntu-latest
+            pqcrypto-version: "0.4.0"
 
     steps:
       - uses: actions/checkout@v4
@@ -38,8 +42,33 @@ jobs:
 
       - name: Install Python dependencies
         if: matrix.os != 'windows-latest'
-        run: pip install pqcrypto>=0.4.0 cryptography>=41.0.0 jcs>=0.2.1
+        run: python3 -m pip install --requirement requirements.txt
 
-      - name: Run Python verifier
+      - name: Replace pqcrypto with historical 0.4.0
+        if: matrix.os != 'windows-latest' && matrix.pqcrypto-version == '0.4.0'
+        run: python3 -m pip install --force-reinstall "pqcrypto==0.4.0"
+
+      - name: Check selected pqcrypto version
+        if: matrix.os != 'windows-latest'
+        run: python3 -c "from importlib.metadata import version; assert version('pqcrypto') == '${{ matrix.pqcrypto-version }}', version('pqcrypto')"
+
+      - name: Record resolved Python dependency versions
+        if: matrix.os != 'windows-latest'
+        run: python3 -m pip freeze
+
+      - name: Test ML-DSA compatibility helper
+        if: matrix.os != 'windows-latest'
+        run: python3 -m unittest test_mldsa_verify.py
+
+      - name: Run Python positive verifier
         if: matrix.os != 'windows-latest'
         run: python3 verify.py
+
+      - name: Run Python positive and altered fixture verifier
+        if: matrix.os != 'windows-latest'
+        run: python3 verify_negative.py
+
+      - name: Python verification not covered on Windows
+        if: matrix.os == 'windows-latest'
+        run: |
+          Write-Host "SKIP: Python verification is supported only on Ubuntu and macOS in this workflow; Windows runs the Node.js verifier."
